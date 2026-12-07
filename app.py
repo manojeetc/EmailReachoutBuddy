@@ -87,6 +87,11 @@ def init_db():
             count = c.execute('SELECT COUNT(*) AS count FROM professors').fetchone()['count']
         except psycopg.errors.UndefinedTable as exc:
             raise RuntimeError('Supabase schema is missing. Run supabase/schema.sql in the Supabase SQL Editor first.') from exc
+        c.execute("""SELECT setval(
+            pg_get_serial_sequence('public.event_occurrences', 'id'),
+            COALESCE((SELECT MAX(id) FROM public.event_occurrences), 1),
+            (SELECT COUNT(*) > 0 FROM public.event_occurrences)
+        )""")
         if count == 0:
             for item in json.loads((ROOT / 'seed_professors.json').read_text(encoding='utf-8')):
                 if not item['email'] or '@' not in str(item['email']): continue
@@ -186,12 +191,12 @@ def event_form_values(form):
 def occurrence_form_values(form):
     values = {field: form.get(field, '').strip() or None for field in OCCURRENCE_FIELDS}
     if not values['occurrence_name']:
-        raise ValueError('Occurrence name is required (for example, Registration or Olympiad exam).')
-    values['event_start'] = parse_date(values['event_start'], 'Occurrence start date')
-    values['event_end'] = parse_date(values['event_end'], 'Occurrence end date')
+        raise ValueError('Planning item name is required (for example, Registration or Olympiad exam).')
+    values['event_start'] = parse_date(values['event_start'], 'Planning item start date')
+    values['event_end'] = parse_date(values['event_end'], 'Planning item end date')
     values['favorite'] = form.get('favorite') in ('on', 'true', '1')
     if values['event_start'] and values['event_end'] and values['event_end'] < values['event_start']:
-        raise ValueError('Occurrence end date must be on or after its start date.')
+        raise ValueError('Planning item end date must be on or after its start date.')
     summary = values['next_action_status']
     if summary:
         word_count = len(summary.split())
@@ -522,9 +527,12 @@ def add_occurrence(event_id):
             with db() as c:
                 c.execute(f'INSERT INTO event_occurrences (event_id,{columns},active,updated_at) VALUES (?,{placeholders},?,now())',
                           (event_id,*(values[field] for field in OCCURRENCE_FIELDS),form_active(request.form)))
-            flash('Occurrence added.', 'ok')
+            flash('Planning item added.', 'ok')
             return redirect(url_for('event_detail',event_id=event_id))
         except ValueError as exc: flash(str(exc), 'error')
+        except psycopg.Error:
+            app.logger.exception('Could not add planning item')
+            flash('Planning item could not be saved. Check the database schema and connection, then try again.', 'error')
     return render_template('occurrence_form.html',occurrence=occurrence,fields=OCCURRENCE_FORM_FIELDS,
                            mode='Add',event=event,parent_event_id=event_id)
 
