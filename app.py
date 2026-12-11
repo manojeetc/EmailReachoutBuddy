@@ -1118,7 +1118,10 @@ def export_excel():
     return send_file(output, mimetype='application/vnd.openxmlformats-officedocument.spreadsheetml.sheet',
                      as_attachment=True, download_name='professors_import_ready.xlsx')
 
+from transcript import register_transcript
+register_transcript(app)
+
 if __name__=='__main__':
     init_db()
-    app.run(host='127.0.0.1',port=5000,debug=os.getenv('FLASK_DEBUG','false').lower()=='true')
+    app.run(host='127.0.0.1',port=int(os.getenv('PORT','5001')),debug=os.getenv('FLASK_DEBUG','false').lower()=='true')
 else: init_db()

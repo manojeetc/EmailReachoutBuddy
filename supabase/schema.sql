@@ -161,3 +161,14 @@ CREATE INDEX IF NOT EXISTS event_occurrences_event_id_idx ON public.event_occurr
 CREATE INDEX IF NOT EXISTS event_occurrences_date_idx ON public.event_occurrences(event_start, active);
 ALTER TABLE public.events ENABLE ROW LEVEL SECURITY;
 ALTER TABLE public.event_occurrences ENABLE ROW LEVEL SECURITY;
+
+-- Academic transcript vault: one revisioned JSON document, isolated from the outreach tables.
+CREATE TABLE IF NOT EXISTS public.academic_transcript_vault (
+    id TEXT PRIMARY KEY CHECK (id = 'primary'),
+    record JSONB NOT NULL CHECK (jsonb_typeof(record) = 'object'),
+    revision BIGINT NOT NULL DEFAULT 1,
+    updated_at TIMESTAMPTZ NOT NULL DEFAULT now()
+);
+ALTER TABLE public.academic_transcript_vault ENABLE ROW LEVEL SECURITY;
+REVOKE ALL ON TABLE public.academic_transcript_vault FROM public, anon, authenticated;
+GRANT SELECT, INSERT, UPDATE ON TABLE public.academic_transcript_vault TO service_role;
